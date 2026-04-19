@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<!--
+    Daily Planer
+    Copyright (c) 2026 Andreu Regué Barrufet
+    Released under the MIT License
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Planer</title>
+    <style>
+        @font-face {
+            font-family: 'Pixel';
+            src: local('Courier New'), local('Consolas'), local('monospace');
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #000000;
+            --border-color: #000000;
+            --pane-bg: #ffffff;
+            --hover-bg: #e0e0e0;
+        }
+
+        body.dark-mode {
+            --bg-color: #1a1a1a;
+            --text-color: #ffffff;
+            --border-color: #ffffff;
+            --pane-bg: #1a1a1a;
+            --hover-bg: #333333;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-size: 14px;
+            image-rendering: pixelated;
+            min-height: 100vh;
+        }
+
+        /* Pixelated effect for text */
+        .pixel-text {
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            padding: 15px;
+            flex-wrap: wrap;
+        }
+
+        .nav-arrow {
+            background: none;
+            border: 2px solid var(--border-color);
+            color: var(--text-color);
+            font-size: 18px;
+            cursor: pointer;
+            padding: 5px 10px;
+            font-family: inherit;
+        }
+
+        .nav-arrow:hover {
+            background-color: var(--hover-bg);
+        }
+
+        .date-display {
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 5px 10px;
+            border: 2px solid transparent;
+        }
+
+        .date-display:hover {
+            border: 2px solid var(--border-color);
+        }
+
+        .date-picker-container {
+            position: relative;
+        }
+
+        .date-picker {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-color);
+            border: 2px solid var(--border-color);
+            padding: 10px;
+            z-index: 100;
+            display: none;
+        }
+
+        .date-picker.show {
+            display: block;
+        }
+
+        .date-picker input {
+            font-family: inherit;
+            font-size: 14px;
+            padding: 5px;
+            border: 2px solid var(--border-color);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .days-of-week {
+            display: flex;
+            gap: 8px;
+        }
+
+        .day-abbr {
+            padding: 3px 6px;
+            font-size: 12px;
+            border: 2px solid transparent;
+        }
+
+        .day-abbr.current {
+            border: 2px solid var(--border-color);
+        }
+
+        .settings-link {
+            font-size: 14px;
+            cursor: pointer;
+            padding: 5px 10px;
+            border: 2px solid var(--border-color);
+            text-decoration: none;
+            color: var(--text-color);
+            background: none;
+            font-family: inherit;
+        }
+
+        .settings-link:hover {
+            background-color: var(--hover-bg);
+        }
+
+        .settings-icon {
+            font-size: 18px;
+        }
+
+        .today-btn {
+            font-size: 14px;
+            cursor: pointer;
+            padding: 5px 10px;
+            border: 2px solid var(--border-color);
+            color: var(--text-color);
+            background: none;
+            font-family: inherit;
+        }
+
+        .today-btn:hover {
+            background-color: var(--hover-bg);
+        }
+
+        /* Main content */
+        .main-content {
+            display: flex;
+            height: calc(100vh - 70px);
+            padding: 10px 70px;
+            gap: 50px;
+        }
+
+        .pane {
+            flex: 1;
+            border: 2px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .pane-title {
+            text-align: center;
+            padding: 8px;
+            border-bottom: 2px solid var(--border-color);
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .pane-content {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 5px;
+        }
+
+        /* Time slots */
+        .time-slot {
+            display: flex;
+            align-items: stretch;
+            height: 40px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .time-label {
+            width: 50px;
+            padding: 3px 5px;
+            font-size: 12px;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            align-items: flex-start;
+            flex-shrink: 0;
+        }
+
+        .slot-content {
+            flex: 1;
+            position: relative;
+            height: 40px;
+            overflow: visible;
+        }
+
+        .slot-content::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 1px;
+            pointer-events: none;
+        }
+
+        body:not(.dark-mode) .slot-content::after {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='1'%3E%3Cline x1='0' y1='0.5' x2='5' y2='0.5' stroke='%23000' stroke-width='0.5'/%3E%3C/svg%3E");
+        }
+
+        body.dark-mode .slot-content::after {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='1'%3E%3Cline x1='0' y1='0.5' x2='5' y2='0.5' stroke='%23fff' stroke-width='0.5'/%3E%3C/svg%3E");
+        }
+
+        /* Tasks */
+        .task {
+            display: flex;
+            align-items: center;
+            position: absolute;
+            left: 5px;
+            right: 0;
+            padding: 2px 5px;
+            gap: 5px;
+            cursor: default;
+            background-color: var(--bg-color);
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .task-icon {
+            cursor: pointer;
+            font-size: 14px;
+            flex-shrink: 0;
+            width: 20px;
+            text-align: center;
+            position: relative;
+            top: 3px;
+        }
+
+        .task-icon:hover {
+            opacity: 0.7;
+        }
+
+        .task-text {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 2px 5px;
+            cursor: text;
+            min-width: 0;
+        }
+
+        .task-text:focus {
+            outline: 1px dashed var(--border-color);
+        }
+
+        .task-arrow, .task-delete {
+            cursor: pointer;
+            font-size: 14px;
+            flex-shrink: 0;
+            width: 20px;
+            text-align: center;
+        }
+
+        .task-arrow:hover, .task-delete:hover {
+            opacity: 0.7;
+        }
+
+        /* Empty slot - for adding tasks */
+        .empty-slot {
+            position: absolute;
+            left: 5px;
+            right: 0;
+            height: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 12px;
+        }
+
+        .empty-slot.top-half {
+            top: 0;
+        }
+
+        .empty-slot.bottom-half {
+            top: 50%;
+        }
+
+        .empty-slot:hover {
+            background-color: var(--hover-bg);
+        }
+
+        .empty-slot:hover::after {
+            content: '+';
+            font-size: 14px;
+        }
+
+        /* Notes pane */
+        .notes-textarea {
+            width: 100%;
+            height: 100%;
+            border: none;
+            resize: none;
+            font-family: inherit;
+            font-size: 14px;
+            padding: 3px 10px 10px 10px;
+            background-color: var(--pane-bg);
+            color: var(--text-color);
+            line-height: 25px;
+            background-attachment: local;
+            background-position: 0 0;
+        }
+
+        body:not(.dark-mode) .notes-textarea {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='25'%3E%3Cline x1='0' y1='24.5' x2='5' y2='24.5' stroke='%23000' stroke-width='0.5'/%3E%3C/svg%3E");
+            background-position: 0 -4px;
+        }
+
+        body.dark-mode .notes-textarea {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='25'%3E%3Cline x1='0' y1='24.5' x2='5' y2='24.5' stroke='%23fff' stroke-width='0.5'/%3E%3C/svg%3E");
+            background-position: 0 -4px;
+        }
+
+        .notes-textarea:focus {
+            outline: none;
+        }
+
+        /* Time picker modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-color);
+            border: 3px solid var(--border-color);
+            padding: 20px;
+            min-width: 250px;
+        }
+
+        .modal-title {
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 16px;
+        }
+
+        .modal-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+
+        .modal-label {
+            width: 50px;
+        }
+
+        .modal-input {
+            flex: 1;
+            font-family: inherit;
+            font-size: 16px;
+            padding: 8px;
+            border: 2px solid var(--border-color);
+            background: var(--bg-color);
+            color: var(--text-color);
+            text-align: center;
+        }
+
+        .time-input-group {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .time-part {
+            width: 45px;
+            flex: none;
+            text-align: center;
+        }
+
+        .time-separator {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 10px;
+            font-family: inherit;
+            font-size: 14px;
+            cursor: pointer;
+            border: 2px solid var(--border-color);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .modal-btn:hover {
+            background-color: var(--hover-bg);
+        }
+
+        .modal-btn.danger {
+            border-color: #cc0000;
+            color: #cc0000;
+        }
+
+        body.dark-mode .modal-btn.danger {
+            border-color: #ff4444;
+            color: #ff4444;
+        }
+
+        /* Settings page */
+        .settings-page {
+            display: none;
+            padding: 20px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .settings-page.show {
+            display: block;
+        }
+
+        .settings-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            text-align: center;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        .setting-label {
+            font-weight: bold;
+        }
+
+        .setting-input {
+            font-family: inherit;
+            font-size: 14px;
+            padding: 5px 10px;
+            border: 2px solid var(--border-color);
+            background: var(--bg-color);
+            color: var(--text-color);
+            width: 120px;
+            text-align: center;
+        }
+
+        .setting-select {
+            font-family: inherit;
+            font-size: 14px;
+            padding: 5px 10px;
+            border: 2px solid var(--border-color);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .setting-hint {
+            font-size: 11px;
+            opacity: 0.7;
+            margin-left: 5px;
+        }
+
+        .toggle-switch {
+            width: 50px;
+            height: 25px;
+            border: 2px solid var(--border-color);
+            cursor: pointer;
+            position: relative;
+            background: var(--bg-color);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 19px;
+            height: 19px;
+            background: var(--border-color);
+            top: 1px;
+            left: 1px;
+            transition: left 0.2s;
+        }
+
+        .toggle-switch.active::after {
+            left: 26px;
+        }
+
+        .back-btn {
+            display: block;
+            margin: 30px auto 0;
+            padding: 10px 30px;
+            font-family: inherit;
+            font-size: 14px;
+            cursor: pointer;
+            border: 2px solid var(--border-color);
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .back-btn:hover {
+            background-color: var(--hover-bg);
+        }
+
+        /* Hide main when settings shown */
+        .main-view {
+            display: block;
+        }
+
+        .main-view.hidden {
+            display: none;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+        }
+    </style>
+</head>
+<body>
+    <!-- Main View -->
+    <div class="main-view" id="mainView">
+        <header class="header">
+            <button class="today-btn pixel-text" id="todayBtn">TODAY</button>
+            <button class="nav-arrow" id="prevDay" title="Previous day">&larr;</button>
+            <div class="date-picker-container">
+                <span class="date-display pixel-text" id="dateDisplay"></span>
+                <div class="date-picker" id="datePicker">
+                    <input type="date" id="dateInput">
+                </div>
+            </div>
+            <button class="nav-arrow" id="nextDay" title="Next day">&rarr;</button>
+            <div class="days-of-week" id="daysOfWeek"></div>
+            <button class="settings-link pixel-text" id="settingsBtn"><span class="settings-icon">⚙</span> SETTINGS</button>
+        </header>
+
+        <main class="main-content">
+            <div class="pane" id="planedPane">
+                <div class="pane-title pixel-text">PLANED</div>
+                <div class="pane-content" id="planedContent"></div>
+            </div>
+            <div class="pane" id="revisedPane">
+                <div class="pane-title pixel-text">REVISED</div>
+                <div class="pane-content" id="revisedContent"></div>
+            </div>
+            <div class="pane" id="notesPane">
+                <div class="pane-title pixel-text">NOTES</div>
+                <div class="pane-content">
+                    <textarea class="notes-textarea" id="notesArea" placeholder="Write your notes here..."></textarea>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Settings Page -->
+    <div class="settings-page" id="settingsPage">
+        <h1 class="settings-title pixel-text">SETTINGS</h1>
+
+        <div class="setting-row">
+            <span class="setting-label">Day starts at:</span>
+            <input type="number" class="setting-input" id="dayStartHour" min="0" max="23" value="8">
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">Day ends at:</span>
+            <input type="number" class="setting-input" id="dayEndHour" min="1" max="28" value="22">
+            <span class="setting-hint">(use 25-28 for 1:00-4:00 next day)</span>
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">Days to keep:</span>
+            <input type="number" class="setting-input" id="daysToKeep" min="1" max="365" value="30">
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">Default task duration:</span>
+            <select class="setting-select" id="defaultDuration">
+                <option value="30">30 min</option>
+                <option value="40">40 min</option>
+                <option value="50">50 min</option>
+                <option value="60">1 hour</option>
+                <option value="70">1h 10min</option>
+                <option value="80">1h 20min</option>
+                <option value="90">1h 30min</option>
+                <option value="100">1h 40min</option>
+                <option value="110">1h 50min</option>
+                <option value="120">2 hours</option>
+            </select>
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">Week starts on:</span>
+            <select class="setting-select" id="weekStart">
+                <option value="1">Monday</option>
+                <option value="0">Sunday</option>
+                <option value="2">Tuesday</option>
+                <option value="3">Wednesday</option>
+                <option value="4">Thursday</option>
+                <option value="5">Friday</option>
+                <option value="6">Saturday</option>
+            </select>
+        </div>
+
+        <div class="setting-row">
+            <span class="setting-label">Dark mode:</span>
+            <div class="toggle-switch" id="darkModeToggle"></div>
+        </div>
+
+        <button class="back-btn pixel-text" id="backBtn">&larr; BACK</button>
+    </div>
+
+    <!-- Time Picker Modal -->
+    <div class="modal-overlay" id="timeModal">
+        <div class="modal">
+            <div class="modal-title pixel-text">SET TIME</div>
+            <div class="modal-row">
+                <span class="modal-label">Start:</span>
+                <div class="time-input-group">
+                    <input type="text" class="modal-input time-part hour-input" id="startHour" maxlength="2" placeholder="HH">
+                    <span class="time-separator">:</span>
+                    <input type="text" class="modal-input time-part minute-input" id="startMinute" maxlength="2" placeholder="MM">
+                </div>
+            </div>
+            <div class="modal-row">
+                <span class="modal-label">End:</span>
+                <div class="time-input-group">
+                    <input type="text" class="modal-input time-part hour-input" id="endHour" maxlength="2" placeholder="HH">
+                    <span class="time-separator">:</span>
+                    <input type="text" class="modal-input time-part minute-input" id="endMinute" maxlength="2" placeholder="MM">
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn" id="timeOk">&#10003; OK</button>
+                <button class="modal-btn danger" id="timeDelete">&#10007; DELETE</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== Configuration ==========
+        // Hours are now defined in settings (dayStartHour, dayEndHour)
+
+        // Task colors - bright colors (no browns, no yellows)
+        const TASK_COLORS_LIGHT = [
+            '#e60000', '#ff3300', '#ff6600', '#00cc00', '#009933',
+            '#0099ff', '#0066ff', '#6633ff', '#cc00cc', '#ff0099',
+            '#00cccc', '#0066cc', '#9900ff', '#ff3399', '#00cc66'
+        ];
+
+        const TASK_COLORS_DARK = [
+            '#ff4d4d', '#ff704d', '#ff944d', '#4dff4d', '#4dff88',
+            '#4dc3ff', '#4d88ff', '#944dff', '#ff4dff', '#ff4da6',
+            '#4dffff', '#4d88cc', '#bb4dff', '#ff4dbb', '#4dffaa'
+        ];
+
+        // ========== State ==========
+        let currentDate = new Date();
+        let settings = {
+            dayStartHour: 8,
+            dayEndHour: 22,
+            daysToKeep: 30,
+            defaultDuration: 30,
+            weekStart: 1,
+            darkMode: false
+        };
+        let editingTask = null;
+
+        // ========== Storage ==========
+        function getStorageKey(date, type) {
+            const dateStr = formatDateKey(date);
+            return `planer_${type}_${dateStr}`;
+        }
+
+        function formatDateKey(date) {
+            return date.toISOString().split('T')[0];
+        }
+
+        function loadData(date, type) {
+            const key = getStorageKey(date, type);
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : {};
+        }
+
+        function saveData(date, type, data) {
+            const key = getStorageKey(date, type);
+            localStorage.setItem(key, JSON.stringify(data));
+        }
+
+        function loadSettings() {
+            const saved = localStorage.getItem('planer_settings');
+            if (saved) {
+                settings = { ...settings, ...JSON.parse(saved) };
+            }
+        }
+
+        function saveSettings() {
+            localStorage.setItem('planer_settings', JSON.stringify(settings));
+        }
+
+        function cleanOldData() {
+            const cutoffDate = new Date();
+            cutoffDate.setDate(cutoffDate.getDate() - settings.daysToKeep);
+
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith('planer_') && !key.includes('settings')) {
+                    const match = key.match(/planer_\w+_(\d{4}-\d{2}-\d{2})/);
+                    if (match) {
+                        const keyDate = new Date(match[1]);
+                        if (keyDate < cutoffDate) {
+                            localStorage.removeItem(key);
+                        }
+                    }
+                }
+            }
+        }
+
+        // ========== Color Generation ==========
+        function getRandomColor(excludeColors = []) {
+            const colors = settings.darkMode ? TASK_COLORS_DARK : TASK_COLORS_LIGHT;
+            const availableColors = colors.filter(c => !excludeColors.includes(c));
+
+            // If all colors are excluded, just pick any
+            const colorPool = availableColors.length > 0 ? availableColors : colors;
+            return colorPool[Math.floor(Math.random() * colorPool.length)];
+        }
+
+        function getAdjacentTaskColors(data, startTime) {
+            const startMinutes = timeToMinutes(startTime);
+            const adjacentColors = [];
+
+            for (const [timeKey, task] of Object.entries(data)) {
+                const taskStart = timeToMinutes(timeKey);
+                const taskDuration = getTaskDurationMinutes({ time: timeKey, ...task });
+                const taskEnd = taskStart + taskDuration;
+
+                // Task that ends exactly when this one starts (previous task)
+                if (taskEnd === startMinutes && task.color) {
+                    adjacentColors.push(task.color);
+                }
+                // Task that starts exactly when this one might end (next task)
+                // We check if any task starts within 30 min after our start
+                if (taskStart > startMinutes && taskStart <= startMinutes + 30 && task.color) {
+                    adjacentColors.push(task.color);
+                }
+            }
+
+            return adjacentColors;
+        }
+
+        // ========== Time Helpers ==========
+        function timeToMinutes(time) {
+            const [h, m] = time.split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        function minutesToTime(minutes) {
+            const h = Math.floor(minutes / 60);
+            const m = minutes % 60;
+            return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+        }
+
+        function getDefaultEndTime(startTime) {
+            const startMinutes = timeToMinutes(startTime);
+            const endMinutes = startMinutes + settings.defaultDuration;
+            return minutesToTime(Math.min(endMinutes, settings.dayEndHour * 60));
+        }
+
+        function roundToNearestTen(minutes) {
+            return Math.round(minutes / 10) * 10;
+        }
+
+        function getTaskDurationMinutes(task) {
+            const startMinutes = timeToMinutes(task.startTime || task.time);
+            const endMinutes = timeToMinutes(task.endTime || getDefaultEndTime(task.startTime || task.time));
+            const duration = endMinutes - startMinutes;
+            // Minimum 30 minutes, rounded to nearest 10
+            return Math.max(30, roundToNearestTen(duration));
+        }
+
+        function findNextAvailableStart(data, clickedHour, clickedHalf) {
+            // Slot boundaries
+            const slotStart = clickedHalf === 'top' ? clickedHour * 60 : clickedHour * 60 + 30;
+            const slotEnd = clickedHalf === 'top' ? clickedHour * 60 + 30 : clickedHour * 60 + 60;
+
+            let latestEnd = slotStart;
+
+            // Check all tasks to find the latest end time within this slot
+            for (const [timeKey, task] of Object.entries(data)) {
+                const taskStart = timeToMinutes(timeKey);
+                const taskDuration = getTaskDurationMinutes({ time: timeKey, ...task });
+                const taskEnd = taskStart + taskDuration;
+
+                // If task overlaps with this slot
+                if (taskStart < slotEnd && taskEnd > slotStart) {
+                    latestEnd = Math.max(latestEnd, taskEnd);
+                }
+            }
+
+            return minutesToTime(latestEnd);
+        }
+
+        // ========== Rendering ==========
+        function formatDate(date) {
+            const months = ['January', 'February', 'March', 'April', 'May', 'June',
+                          'July', 'August', 'September', 'October', 'November', 'December'];
+            return `${date.getDate()}. ${months[date.getMonth()]} ${date.getFullYear()}`;
+        }
+
+        function renderHeader() {
+            document.getElementById('dateDisplay').textContent = formatDate(currentDate);
+            document.getElementById('dateInput').value = formatDateKey(currentDate);
+            renderDaysOfWeek();
+        }
+
+        function renderDaysOfWeek() {
+            const container = document.getElementById('daysOfWeek');
+            const dayNames = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+            const currentDay = currentDate.getDay();
+
+            // Reorder days based on week start setting
+            const orderedDays = [];
+            for (let i = 0; i < 7; i++) {
+                const dayIndex = (settings.weekStart + i) % 7;
+                orderedDays.push({
+                    name: dayNames[dayIndex],
+                    index: dayIndex
+                });
+            }
+
+            container.innerHTML = orderedDays.map(day =>
+                `<span class="day-abbr${day.index === currentDay ? ' current' : ''}">${day.name}</span>`
+            ).join('');
+        }
+
+        function renderTimeSlots(containerId, paneType) {
+            const container = document.getElementById(containerId);
+            const data = loadData(currentDate, paneType);
+            const SLOT_HEIGHT = 40; // pixels per hour
+
+            let html = '';
+            for (let hour = settings.dayStartHour; hour < settings.dayEndHour; hour++) {
+                // Display hour (handle hours >= 24 as next day)
+                const displayHour = hour % 24;
+                const hourStr = `${hour.toString().padStart(2, '0')}`;
+                const displayHourStr = `${displayHour}:00`;
+
+                html += `<div class="time-slot" data-hour="${hour}">
+                    <div class="time-label">${displayHourStr}</div>
+                    <div class="slot-content">`;
+
+                // Render tasks that start in this hour
+                const tasksInHour = [];
+                for (const [timeKey, task] of Object.entries(data)) {
+                    const taskHour = parseInt(timeKey.split(':')[0]);
+                    if (taskHour === hour) {
+                        tasksInHour.push({ time: timeKey, ...task });
+                    }
+                }
+
+                for (const task of tasksInHour) {
+                    const startMinutes = parseInt(task.time.split(':')[1]);
+                    const durationMinutes = getTaskDurationMinutes(task);
+
+                    // Calculate position and height in pixels
+                    const topPx = (startMinutes / 60) * SLOT_HEIGHT;
+                    const heightPx = (durationMinutes / 60) * SLOT_HEIGHT;
+
+                    const colorStyle = `border: 2px solid ${task.color}; color: ${task.color}; top: ${topPx}px; height: ${heightPx}px;`;
+
+                    html += `<div class="task" style="${colorStyle}" data-time="${task.time}">
+                        <span class="task-icon" onclick="openTimeEditor('${paneType}', '${task.time}')" title="Set time">&#9201;</span>
+                        <span class="task-text" contenteditable="true"
+                              onblur="updateTaskText('${paneType}', '${task.time}', this.textContent)"
+                              onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"
+                              title="${escapeHtml(task.text)}">${escapeHtml(task.text)}</span>`;
+
+                    if (paneType === 'planed') {
+                        html += `<span class="task-arrow" onclick="copyToRevised('${task.time}')" title="Copy to Revised">&rarr;</span>`;
+                    } else {
+                        html += `<span class="task-delete" onclick="deleteTask('${paneType}', '${task.time}')" title="Delete">&#10007;</span>`;
+                    }
+
+                    html += `</div>`;
+                }
+
+                // Check if half-hour slots are covered by any task
+                const topHalfCovered = isSlotCovered(data, hour, 0, 30);
+                const bottomHalfCovered = isSlotCovered(data, hour, 30, 60);
+
+                if (!topHalfCovered) {
+                    html += `<div class="empty-slot top-half" onclick="createTaskAtSlot('${paneType}', ${hour}, 'top')"></div>`;
+                }
+                if (!bottomHalfCovered) {
+                    html += `<div class="empty-slot bottom-half" onclick="createTaskAtSlot('${paneType}', ${hour}, 'bottom')"></div>`;
+                }
+
+                html += `</div></div>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function getAvailableMinutesInSlot(data, hour, startMin, endMin) {
+            const slotStart = hour * 60 + startMin;
+            const slotEnd = hour * 60 + endMin;
+
+            // Find the latest end time of any task that overlaps with this slot
+            let latestTaskEnd = slotStart;
+
+            for (const [timeKey, task] of Object.entries(data)) {
+                const taskStart = timeToMinutes(timeKey);
+                const taskDuration = getTaskDurationMinutes({ time: timeKey, ...task });
+                const taskEnd = taskStart + taskDuration;
+
+                // If task overlaps with slot, track where it ends
+                if (taskStart < slotEnd && taskEnd > slotStart) {
+                    latestTaskEnd = Math.max(latestTaskEnd, Math.min(taskEnd, slotEnd));
+                }
+            }
+
+            // Available minutes is from latest task end to slot end
+            return Math.max(0, slotEnd - latestTaskEnd);
+        }
+
+        function isSlotCovered(data, hour, startMin, endMin) {
+            // Slot is covered if less than 10 minutes available
+            return getAvailableMinutesInSlot(data, hour, startMin, endMin) < 10;
+        }
+
+        function createTaskAtSlot(paneType, hour, half) {
+            const data = loadData(currentDate, paneType);
+            const startTime = findNextAvailableStart(data, hour, half);
+            const startMinutes = timeToMinutes(startTime);
+
+            // Don't create if start time is beyond end of day
+            if (startMinutes >= settings.dayEndHour * 60) {
+                return;
+            }
+
+            // Check available time until end of day or next task
+            let availableTime = settings.dayEndHour * 60 - startMinutes;
+
+            // Find the next task that starts after our start time
+            for (const [timeKey, task] of Object.entries(data)) {
+                const taskStart = timeToMinutes(timeKey);
+                if (taskStart > startMinutes) {
+                    availableTime = Math.min(availableTime, taskStart - startMinutes);
+                }
+            }
+
+            // Don't create if not enough time for default duration
+            if (availableTime < settings.defaultDuration) {
+                return;
+            }
+
+            // Get colors of adjacent tasks to avoid
+            const adjacentColors = getAdjacentTaskColors(data, startTime);
+
+            data[startTime] = {
+                text: 'New task',
+                color: getRandomColor(adjacentColors),
+                startTime: startTime,
+                endTime: getDefaultEndTime(startTime)
+            };
+            saveData(currentDate, paneType, data);
+            render();
+
+            // Focus the new task text
+            setTimeout(() => {
+                const slot = document.querySelector(`#${paneType}Content .task[data-time="${startTime}"] .task-text`);
+                if (slot) {
+                    slot.focus();
+                    document.execCommand('selectAll', false, null);
+                }
+            }, 50);
+        }
+
+        function renderNotes() {
+            const data = loadData(currentDate, 'notes');
+            document.getElementById('notesArea').value = data.text || '';
+        }
+
+        function render() {
+            renderHeader();
+            renderTimeSlots('planedContent', 'planed');
+            renderTimeSlots('revisedContent', 'revised');
+            renderNotes();
+        }
+
+        // ========== Task Operations ==========
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function createTask(paneType, time) {
+            const hour = parseInt(time.split(':')[0]);
+            const minutes = parseInt(time.split(':')[1]);
+            const half = minutes < 30 ? 'top' : 'bottom';
+            createTaskAtSlot(paneType, hour, half);
+        }
+
+        function updateTaskText(paneType, time, text) {
+            const data = loadData(currentDate, paneType);
+            if (data[time]) {
+                data[time].text = text.trim() || 'New task';
+                saveData(currentDate, paneType, data);
+            }
+        }
+
+        function deleteTask(paneType, time) {
+            const data = loadData(currentDate, paneType);
+            delete data[time];
+            saveData(currentDate, paneType, data);
+            render();
+        }
+
+        function copyToRevised(time) {
+            const planedData = loadData(currentDate, 'planed');
+            const revisedData = loadData(currentDate, 'revised');
+
+            if (planedData[time]) {
+                // Keep the same color and duration when copying
+                const task = { ...planedData[time] };
+                task.startTime = time;
+                revisedData[time] = task;
+                saveData(currentDate, 'revised', revisedData);
+                render();
+            }
+        }
+
+        // ========== Time Editor ==========
+        function openTimeEditor(paneType, time) {
+            const data = loadData(currentDate, paneType);
+            const task = data[time];
+
+            if (!task) return;
+
+            editingTask = { paneType, time };
+
+            const startTime = task.startTime || time;
+            const endTime = task.endTime || getDefaultEndTime(time);
+
+            const [startHour, startMinute] = startTime.split(':');
+            const [endHour, endMinute] = endTime.split(':');
+
+            document.getElementById('startHour').value = startHour;
+            document.getElementById('startMinute').value = startMinute;
+            document.getElementById('endHour').value = endHour;
+            document.getElementById('endMinute').value = endMinute;
+
+            document.getElementById('timeModal').classList.add('show');
+            document.getElementById('startHour').focus();
+            document.getElementById('startHour').select();
+        }
+
+        function closeTimeEditor() {
+            document.getElementById('timeModal').classList.remove('show');
+            editingTask = null;
+        }
+
+        function saveTimeEdit() {
+            if (!editingTask) return;
+
+            const { paneType, time } = editingTask;
+            const data = loadData(currentDate, paneType);
+
+            if (data[time]) {
+                const startHour = document.getElementById('startHour').value.padStart(2, '0');
+                const startMinute = document.getElementById('startMinute').value.padStart(2, '0');
+                const endHour = document.getElementById('endHour').value.padStart(2, '0');
+                const endMinute = document.getElementById('endMinute').value.padStart(2, '0');
+
+                let newStartMinutes = parseInt(startHour) * 60 + parseInt(startMinute);
+                let newEndMinutes = parseInt(endHour) * 60 + parseInt(endMinute);
+
+                // Find previous and next tasks (excluding current task)
+                let prevTaskEnd = settings.dayStartHour * 60;
+                let nextTaskStart = settings.dayEndHour * 60;
+
+                for (const [timeKey, task] of Object.entries(data)) {
+                    if (timeKey === time) continue; // Skip current task
+
+                    const taskStart = timeToMinutes(timeKey);
+                    const taskDuration = getTaskDurationMinutes({ time: timeKey, ...task });
+                    const taskEnd = taskStart + taskDuration;
+
+                    // Find the closest previous task (ends before or at our desired start)
+                    if (taskEnd <= newStartMinutes && taskEnd > prevTaskEnd) {
+                        prevTaskEnd = taskEnd;
+                    }
+                    // Also check tasks that might conflict with our start
+                    if (taskStart < newStartMinutes && taskEnd > newStartMinutes) {
+                        prevTaskEnd = Math.max(prevTaskEnd, taskEnd);
+                    }
+
+                    // Find the closest next task (starts after our desired start)
+                    if (taskStart >= newStartMinutes && taskStart < nextTaskStart) {
+                        nextTaskStart = taskStart;
+                    }
+                }
+
+                // Adjust start time if it conflicts with previous task
+                if (newStartMinutes < prevTaskEnd) {
+                    newStartMinutes = prevTaskEnd;
+                }
+
+                // Adjust end time if it conflicts with next task
+                if (newEndMinutes > nextTaskStart) {
+                    newEndMinutes = nextTaskStart;
+                }
+
+                // Ensure end is after start (minimum 10 minutes)
+                if (newEndMinutes <= newStartMinutes) {
+                    newEndMinutes = Math.min(newStartMinutes + 30, nextTaskStart);
+                }
+
+                // Ensure within day bounds
+                newStartMinutes = Math.max(newStartMinutes, settings.dayStartHour * 60);
+                newEndMinutes = Math.min(newEndMinutes, settings.dayEndHour * 60);
+
+                const newStartTime = minutesToTime(newStartMinutes);
+                const newEndTime = minutesToTime(newEndMinutes);
+
+                // If start time changed, move the task
+                if (newStartTime !== time) {
+                    const task = data[time];
+                    delete data[time];
+                    task.startTime = newStartTime;
+                    task.endTime = newEndTime;
+                    data[newStartTime] = task;
+                } else {
+                    data[time].startTime = newStartTime;
+                    data[time].endTime = newEndTime;
+                }
+
+                saveData(currentDate, paneType, data);
+                render();
+            }
+
+            closeTimeEditor();
+        }
+
+        function deleteFromTimeEditor() {
+            if (!editingTask) return;
+
+            const { paneType, time } = editingTask;
+            deleteTask(paneType, time);
+            closeTimeEditor();
+        }
+
+        // ========== Notes ==========
+        function saveNotes() {
+            const text = document.getElementById('notesArea').value;
+            saveData(currentDate, 'notes', { text });
+        }
+
+        // ========== Navigation ==========
+        function previousDay() {
+            currentDate.setDate(currentDate.getDate() - 1);
+            render();
+        }
+
+        function nextDay() {
+            currentDate.setDate(currentDate.getDate() + 1);
+            render();
+        }
+
+        function goToToday() {
+            currentDate = new Date();
+            render();
+        }
+
+        function goToDate(dateStr) {
+            currentDate = new Date(dateStr + 'T12:00:00');
+            render();
+            document.getElementById('datePicker').classList.remove('show');
+        }
+
+        // ========== Settings ==========
+        function showSettings() {
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('settingsPage').classList.add('show');
+
+            document.getElementById('dayStartHour').value = settings.dayStartHour;
+            document.getElementById('dayEndHour').value = settings.dayEndHour;
+            document.getElementById('daysToKeep').value = settings.daysToKeep;
+            document.getElementById('defaultDuration').value = settings.defaultDuration;
+            document.getElementById('weekStart').value = settings.weekStart;
+            document.getElementById('darkModeToggle').classList.toggle('active', settings.darkMode);
+        }
+
+        function hideSettings() {
+            // Save settings
+            settings.dayStartHour = parseInt(document.getElementById('dayStartHour').value) || 8;
+            settings.dayEndHour = parseInt(document.getElementById('dayEndHour').value) || 22;
+            settings.daysToKeep = parseInt(document.getElementById('daysToKeep').value) || 30;
+            settings.defaultDuration = parseInt(document.getElementById('defaultDuration').value) || 30;
+            settings.weekStart = parseInt(document.getElementById('weekStart').value);
+            saveSettings();
+            cleanOldData();
+
+            document.getElementById('settingsPage').classList.remove('show');
+            document.getElementById('mainView').classList.remove('hidden');
+            render();
+        }
+
+        function toggleDarkMode() {
+            settings.darkMode = !settings.darkMode;
+            document.getElementById('darkModeToggle').classList.toggle('active', settings.darkMode);
+            document.body.classList.toggle('dark-mode', settings.darkMode);
+            saveSettings();
+        }
+
+        // ========== Event Listeners ==========
+        function initEventListeners() {
+            // Navigation
+            document.getElementById('todayBtn').addEventListener('click', goToToday);
+            document.getElementById('prevDay').addEventListener('click', previousDay);
+            document.getElementById('nextDay').addEventListener('click', nextDay);
+
+            // Date picker
+            document.getElementById('dateDisplay').addEventListener('click', () => {
+                document.getElementById('datePicker').classList.toggle('show');
+            });
+
+            document.getElementById('dateInput').addEventListener('change', (e) => {
+                goToDate(e.target.value);
+            });
+
+            // Close date picker when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.date-picker-container')) {
+                    document.getElementById('datePicker').classList.remove('show');
+                }
+            });
+
+            // Settings
+            document.getElementById('settingsBtn').addEventListener('click', showSettings);
+            document.getElementById('backBtn').addEventListener('click', hideSettings);
+            document.getElementById('darkModeToggle').addEventListener('click', toggleDarkMode);
+
+            // Notes auto-save
+            document.getElementById('notesArea').addEventListener('input', saveNotes);
+
+            // Time editor
+            document.getElementById('timeOk').addEventListener('click', saveTimeEdit);
+            document.getElementById('timeDelete').addEventListener('click', deleteFromTimeEditor);
+            document.getElementById('timeModal').addEventListener('click', (e) => {
+                if (e.target === document.getElementById('timeModal')) {
+                    closeTimeEditor();
+                }
+            });
+
+            // Time input handling - auto-advance from hours to minutes
+            document.querySelectorAll('.hour-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 2);
+                    // Auto-advance to minutes when 2 digits entered
+                    if (e.target.value.length === 2) {
+                        const minuteInput = e.target.parentElement.querySelector('.minute-input');
+                        if (minuteInput) {
+                            minuteInput.focus();
+                            minuteInput.select();
+                        }
+                    }
+                });
+            });
+
+            document.querySelectorAll('.minute-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 2);
+                });
+                // Allow backspace to go back to hours
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Backspace' && e.target.value === '') {
+                        const hourInput = e.target.parentElement.querySelector('.hour-input');
+                        if (hourInput) {
+                            hourInput.focus();
+                        }
+                    }
+                });
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeTimeEditor();
+                    document.getElementById('datePicker').classList.remove('show');
+                }
+                if (e.key === 'ArrowLeft' && e.altKey) {
+                    previousDay();
+                }
+                if (e.key === 'ArrowRight' && e.altKey) {
+                    nextDay();
+                }
+            });
+        }
+
+        // ========== Initialization ==========
+        function init() {
+            loadSettings();
+            document.body.classList.toggle('dark-mode', settings.darkMode);
+            initEventListeners();
+            cleanOldData();
+            render();
+        }
+
+        init();
+    </script>
+</body>
+</html>
